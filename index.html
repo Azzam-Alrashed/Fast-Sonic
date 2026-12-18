@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Super Fast Spiky</title>
+<style>
+html,body{margin:0;height:100%;background:#e9e9ec;overflow:hidden;font-family:system-ui,sans-serif;touch-action:none}
+canvas{display:block;margin:auto}
+#ui{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:22px;font-weight:700}
+#help{position:fixed;bottom:12px;left:0;right:0;text-align:center;color:#555}
+</style></head><body>
+<div id="ui"></div><div id="help">Tap / Space = JUMP · Hold right side / → = GO FASTER</div>
+<canvas id="c"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),ui=document.getElementById('ui');
+let W,H,S;function rs(){W=c.width=innerWidth;H=c.height=innerHeight;S=Math.min(W/1100,H/800)}addEventListener('resize',rs);rs();
+const R=t=>300+45*Math.sin(2*t)+30*Math.cos(3*t+1);           // the big blob world
+const P=(t,h=0)=>{const r=R(t)+h;return[550+r*Math.cos(t),400+r*Math.sin(t)]};
+let ang,h,vh,spd,score,lives,gems,storm,fast,over,t0;
+function reset(){ang=-Math.PI/2;h=0;vh=0;spd=.012;score=0;lives=3;over=false;storm={a:Math.PI/2,v:-.006};
+ gems=[];for(let i=0;i<24;i++)gems.push({a:i/24*Math.PI*2,got:false})}
+reset();
+function jump(){if(over){reset();return}if(h<=0.1)vh=9}
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp')jump();if(e.code==='ArrowRight')fast=true});
+addEventListener('keyup',e=>{if(e.code==='ArrowRight')fast=false});
+addEventListener('pointerdown',e=>{if(e.clientX>W*.6)fast=true;else jump()});
+addEventListener('pointerup',()=>fast=false);
+const dA=(a,b)=>{let d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return Math.abs(d)};
+function step(){
+ if(over)return;
+ spd+=((fast?.03:.014)-spd)*.05;ang+=spd;
+ vh-=.5;h+=vh;if(h<0){h=0;vh=0}
+ storm.a+=storm.v*(1+score/400);
+ for(const g of gems)if(!g.got&&dA(g.a,ang)<.08&&h<40){g.got=true;score+=10}
+ if(gems.every(g=>g.got)){gems.forEach(g=>g.got=false);storm.v*=1.2;score+=100}
+ if(dA(storm.a,ang)<.12&&h<35){lives--;h=1;vh=11;storm.a+=Math.PI;if(lives<=0)over=true}
+}
+function scribble(cx,cy,r,seed){x.beginPath();let s=seed;for(let i=0;i<40;i++){s=(s*9301+49297)%233280;const a=s/233280*6.28,q=r*(.4+.6*((s*7)%100)/100);
+ x[i?'lineTo':'moveTo'](cx+q*Math.cos(a+i),cy+q*.7*Math.sin(a*2+i))}x.stroke()}
+function draw(){
+ x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);x.setTransform(S,0,0,S,(W-1100*S)/2,(H-800*S)/2);
+ x.lineCap=x.lineJoin='round';x.strokeStyle='#111';x.lineWidth=6;
+ x.beginPath();for(let t=0;t<=6.3;t+=.02){const[a,b]=P(t);t?x.lineTo(a,b):x.moveTo(a,b)}x.closePath();x.stroke();
+ // window from her drawing
+ x.lineWidth=5;x.beginPath();x.moveTo(500,170);x.lineTo(680,160);x.lineTo(630,260);x.lineTo(460,250);x.closePath();x.stroke();
+ // loop arrow
+ x.beginPath();x.arc(550,400,110,-.5,4.2);x.stroke();const[ax,ay]=[550+110*Math.cos(4.2),400+110*Math.sin(4.2)];
+ x.beginPath();x.moveTo(ax-15,ay+20);x.lineTo(ax,ay);x.lineTo(ax+22,ay+8);x.stroke();
+ // gems (her little dashes)
+ for(const g of gems)if(!g.got){const[a,b]=P(g.a,-22);x.fillStyle='#f5c400';x.beginPath();x.arc(a,b,9,0,7);x.fill();x.stroke()}
+ // scribble storm
+ const[sx,sy]=P(storm.a,-10);x.lineWidth=3;x.strokeStyle='#111';scribble(sx,sy-10,55,(Date.now()/60|0)%999);
+ // spiky hero
+ const[px,py]=P(ang,-38-h);x.save();x.translate(px,py);x.rotate(ang+Math.PI/2);x.strokeStyle='#111';x.lineWidth=4;
+ x.fillStyle='#2a7bff';for(let i=-2;i<=2;i++){x.beginPath();x.moveTo(i*7-6,-14);x.lineTo(i*9,-38-Math.abs(i)*-4);x.lineTo(i*7+6,-14);x.fill();x.stroke()}
+ x.fillStyle='#ffe3c4';x.beginPath();x.arc(0,0,16,0,7);x.fill();x.stroke();
+ x.fillStyle='#111';x.beginPath();x.arc(-5,-3,2.5,0,7);x.arc(6,-3,2.5,0,7);x.fill();
+ x.beginPath();x.arc(0,4,7,.2,2.9);x.stroke();
+ const k=Math.sin(Date.now()/60)*12;x.beginPath();x.moveTo(0,16);x.lineTo(0,36);x.lineTo(-10+k,54);x.moveTo(0,36);x.lineTo(10-k,54);
+ x.moveTo(-18,24-k/2);x.lineTo(0,22);x.lineTo(18,24+k/2);x.stroke();x.restore();
+ ui.textContent=over?`Game over! Score ${score} — tap to play again`:`⭐ ${score}   ❤️ ${'❤'.repeat(lives)}`;
+}
+(function loop(){step();draw();requestAnimationFrame(loop)})();
+</script></body></html>
